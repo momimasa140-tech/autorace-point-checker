@@ -159,4 +159,14 @@ def fetch_with_playwright():
 
         browser.close()
 
-    output
+    output = {
+        "date": today_str,
+        "updatedAt": now_jst.strftime('%Y-%m-%d %H:%M:%S JST'),
+        "races": races_result
+    }
+    with open("data.json", "w", encoding="utf-8") as f:
+        json.dump(output, f, ensure_ascii=False, indent=2)
+    print(f"[DEBUG] Finished. Saved {len(races_result)} races.")
+
+if __name__ == "__main__":
+    fetch_with_playwright()
