@@ -30,53 +30,75 @@ def judge_time_band(start_time_str):
     except Exception:
         return "day"
 
-def parse_race_page(html, track_id, track_name, race_num, debug_dump=False):
+def fetch_ranking_map(page, ranking_url):
+    """公式ランキングページから ランク(S-1等) -> 審査ポイント の辞書を作成"""
+    rank_map = {}
+    if not ranking_url:
+        return rank_map
+    try:
+        print(f"[DEBUG] Fetching ranking map from: {ranking_url}")
+        page.goto(ranking_url, wait_until="networkidle", timeout=30000)
+        page.wait_for_timeout(1500)
+        soup = BeautifulSoup(page.content(), "html.parser")
+        rank_re = re.compile(r'([SAB]-\d{1,3})')
+        pt_re = re.compile(r'(?<!\d)(\d{2,3}\.\d{3})(?!\d)')
+
+        for tr in soup.find_all("tr"):
+            txt = tr.get_text(" ", strip=True)
+            rm = rank_re.search(txt)
+            pm = pt_re.search(txt)
+            if rm and pm:
+                rank_map[rm.group(1)] = float(pm.group(1))
+        print(f"[DEBUG] Loaded {len(rank_map)} racers from ranking page")
+    except Exception as e:
+        print(f"[DEBUG] Ranking fetch error: {e}")
+    return rank_map
+
+def parse_race_page(html, track_id, track_name, race_num, rank_map):
     soup = BeautifulSoup(html, "html.parser")
     page_text = soup.get_text(" ", strip=True)
 
-    # 発走時刻
     t_match = re.search(r'発走予定時刻[^\d]*(\d{1,2}:\d{2})', page_text) or re.search(r'(\d{1,2}:\d{2})', page_text)
     start_time = t_match.group(1) if t_match else "15:00"
 
-    # レース名
     title_match = re.search(r'(予選|一般戦|選抜戦|準決勝戦|優勝戦|特別予選|オープン戦)', page_text)
     race_title = title_match.group(1) if title_match else "予選"
 
     racers = []
     seen_cars = set()
 
-    # ランク（S-3 / S3 / A-119 / A119 等）と審査ポイント（例: 138.192）を柔軟に探索
-    rank_pattern = re.compile(r'\b([SAB]-?\d{1,3})\b')
-    pt_pattern = re.compile(r'\b(\d{2,3}\.\d{3})\b')
+    # 日本語と隣接していてもマッチするように \b を外した正規表現
+    rank_re = re.compile(r'([SAB]-\d{1,3})')
+    pt_re = re.compile(r'(?<!\d)(\d{2,3}\.\d{3})(?!\d)')
 
-    # tr だけでなく div/li などのブロックも対象にする
-    candidates = soup.find_all("tr")
-    if not any(pt_pattern.search(c.get_text(" ", strip=True)) for c in candidates):
-        candidates = soup.find_all(["tr", "div", "li"])
-
-    for el in candidates:
-        # 大きすぎる親コンテナはスキップ
-        txt = el.get_text(" ", strip=True)
-        if len(txt) > 400 or len(txt) < 10:
+    for tr in soup.find_all("tr"):
+        txt = tr.get_text(" ", strip=True)
+        if len(txt) < 8 or len(txt) > 500:
             continue
 
-        rank_m = rank_pattern.search(txt)
-        pt_m = pt_pattern.search(txt)
-        if not (rank_m and pt_m):
+        rm = rank_re.search(txt)
+        if not rm:
+            continue
+        rank = rm.group(1)
+
+        # 審査ポイント：行内から取得できればそれを使い、なければランキング表から補完
+        pm = pt_re.search(txt)
+        if pm:
+            point = float(pm.group(1))
+        elif rank in rank_map:
+            point = rank_map[rank]
+        else:
             continue
 
-        rank = rank_m.group(1)
-        point = float(pt_m.group(1))
-
-        car_m = re.match(r'^([1-8])\b', txt)
+        # 車番の抽出
+        car_m = re.match(r'^([1-8])\D', txt)
         car_no = int(car_m.group(1)) if car_m else (len(racers) + 1)
         if car_no in seen_cars or car_no > 8:
             continue
 
-        # 選手名の抽出（日本語2〜8文字）
+        # 選手名の抽出
         name = f"{car_no}号車選手"
-        name_candidates = re.findall(r'[一-龥々ヶ]{1,4}[\s ]*[一-龥ぁ-んァ-ヶ々]{1,4}', txt)
-        for nc in name_candidates:
+        for nc in re.findall(r'[一-龥々ヶ]{1,4}[\s ]*[一-龥ぁ-んァ-ヶ々]{1,4}', txt):
             clean_nc = nc.strip()
             if clean_nc not in ["川口", "伊勢崎", "浜松", "飯塚", "山陽", "予選", "一般戦", "準決勝戦", "優勝戦", "審査ポイント", "発走予定時刻"]:
                 name = clean_nc
@@ -101,12 +123,6 @@ def parse_race_page(html, track_id, track_name, race_num, debug_dump=False):
             "startTime": start_time,
             "racers": racers
         }
-
-    if debug_dump:
-        print(f"[DEBUG] {track_name} {race_num}R sample text (first 300 chars): {page_text[:300]}")
-        pts = pt_pattern.findall(page_text)
-        ranks = rank_pattern.findall(page_text)
-        print(f"[DEBUG] Found points in page: {pts[:8]}, Found ranks in page: {ranks[:8]}")
     return None
 
 def fetch_with_playwright():
@@ -117,9 +133,20 @@ def fetch_with_playwright():
 
         print("[DEBUG] Opening https://autorace.jp/ ...")
         page.goto("https://autorace.jp/", wait_until="networkidle", timeout=30000)
-        links = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
-        program_links = sorted(set(l for l in links if "Program" in l and today_str in l))
-        print(f"[DEBUG] Found {len(program_links)} program links on top page")
+        links = page.eval_on_selector_all("a[href]", "els => els.map(e => ({text: e.innerText.trim(), href: e.href}))")
+
+        # ランキングページのURLを探す
+        ranking_url = None
+        for l in links:
+            if "ランキング" in l["text"] or "ranking" in l["href"].lower():
+                ranking_url = l["href"]
+                break
+
+        program_links = sorted(set(l["href"] for l in links if "Program" in l["href"] and today_str in l["href"]))
+        print(f"[DEBUG] Found {len(program_links)} program links")
+
+        # ランキング表から審査ポイント辞書を取得
+        rank_map = fetch_ranking_map(page, ranking_url)
 
         active_tracks = {}
         for l in program_links:
@@ -131,31 +158,21 @@ def fetch_with_playwright():
             active_tracks = TRACKS
 
         for track_id, track_name in active_tracks.items():
-            first_url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_1"
-            print(f"[DEBUG] Checking {track_name}: {first_url}")
-            try:
-                page.goto(first_url, wait_until="networkidle", timeout=25000)
-                # JavaScriptによる表の描画完了を確実に待つ
-                page.wait_for_timeout(2000)
-                html = page.content()
-                r1 = parse_race_page(html, track_id, track_name, 1, debug_dump=True)
-                if not r1:
-                    continue
-
-                races_result.append(r1)
-                print(f"[DEBUG] {track_name} 1R: OK ({len(r1['racers'])} racers)")
-
-                for race_num in range(2, 13):
-                    url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_{race_num}"
+            for race_num in range(1, 13):
+                url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_{race_num}"
+                try:
                     page.goto(url, wait_until="networkidle", timeout=20000)
-                    page.wait_for_timeout(1000)
-                    r = parse_race_page(page.content(), track_id, track_name, race_num)
+                    page.wait_for_timeout(1200)
+                    r = parse_race_page(page.content(), track_id, track_name, race_num, rank_map)
                     if not r:
+                        if race_num == 1:
+                            print(f"[DEBUG] {track_name} 1R: no data")
                         break
                     races_result.append(r)
-                    print(f"[DEBUG] {track_name} {race_num}R: OK")
-            except Exception as e:
-                print(f"[DEBUG] Error on {track_name}: {e}")
+                    print(f"[DEBUG] {track_name} {race_num}R: OK ({len(r['racers'])} racers)")
+                except Exception as e:
+                    print(f"[DEBUG] Error on {track_name} {race_num}R: {e}")
+                    break
 
         browser.close()
 
