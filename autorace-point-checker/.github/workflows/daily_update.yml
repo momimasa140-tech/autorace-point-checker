@@ -1,0 +1,39 @@
+name: Daily AutoRace Point Gap Update
+
+on:
+  schedule:
+    # 毎日 UTC 01:00 = 日本時間 (JST) 10:00 に自動実行
+    - cron: '0 1 * * *'
+  # GitHub画面からいつでも手動で即時実行できるようにする
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: リポジトリのチェックアウト
+        uses: actions/checkout@v4
+
+      - name: Pythonのセットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 必要なライブラリのインストール
+        run: |
+          pip install requests beautifulsoup4
+
+      - name: オートレース出走表の自動取得・JSON生成
+        run: |
+          python fetch_autorace.py
+
+      - name: 最新の data.json をリポジトリに自動保存
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update autorace data" && git push)
