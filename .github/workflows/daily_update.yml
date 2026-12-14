@@ -4,7 +4,6 @@ on:
   schedule:
     # 毎日 UTC 01:00 = 日本時間 (JST) 10:00 に自動実行
     - cron: '0 1 * * *'
-  # GitHub画面からいつでも手動で即時実行できるようにする
   workflow_dispatch:
 
 permissions:
@@ -23,9 +22,10 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 必要なライブラリのインストール
+      - name: 必要なライブラリとブラウザのインストール
         run: |
-          pip install requests beautifulsoup4
+          pip install playwright beautifulsoup4
+          playwright install chromium
 
       - name: オートレース出走表の自動取得・JSON生成
         run: |
