@@ -1,9 +1,10 @@
+import asyncio
 import json
 import re
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
-from playwright.sync_api import sync_playwright
+from playwright.async_api import async_playwright
 
 JST = timezone(timedelta(hours=+9), 'JST')
 now_jst = datetime.now(JST)
@@ -35,11 +36,9 @@ def extract_point_from_profile_html(html):
     """選手プロフィールページのHTMLから審査ポイントを抽出"""
     soup = BeautifulSoup(html, "html.parser")
     text = soup.get_text(" ", strip=True)
-    # 「審査ポイント」の直後にある小数点3桁（例: 138.192）または数値
     m = re.search(r'審査ポイント[^\d]{0,15}(\d{2,3}\.\d{3})', text)
     if m:
         return float(m.group(1))
-    # 現行ランク付近の小数点3桁
     m2 = re.search(r'[SAB]-\d{1,3}[^\d]{0,20}(\d{2,3}\.\d{3})', text)
     if m2:
         return float(m2.group(1))
@@ -75,7 +74,6 @@ def parse_race_skeleton(html, track_id, track_name, race_num):
         if car_no in seen_cars:
             continue
 
-        # 選手プロフィールへのリンクを取得
         profile_url = None
         for a in tr.find_all("a", href=True):
             href = a["href"]
@@ -109,16 +107,46 @@ def parse_race_skeleton(html, track_id, track_name, race_num):
         }
     return None
 
-def fetch_with_playwright():
+async def block_heavy_resources(route):
+    if route.request.resource_type in ("image", "stylesheet", "font", "media"):
+        await route.abort()
+    else:
+        await route.continue_()
+
+async def fetch_profile_worker(context, queue, url_to_point):
+    page = await context.new_page()
+    await page.route("**/*", block_heavy_resources)
+    while not queue.empty():
+        try:
+            url = queue.get_nowait()
+        except asyncio.QueueEmpty:
+            break
+        try:
+            await page.goto(url, wait_until="networkidle", timeout=20000)
+            pt = extract_point_from_profile_html(await page.content())
+            if pt is None:
+                await page.wait_for_timeout(800)
+                pt = extract_point_from_profile_html(await page.content())
+            if pt is not None:
+                url_to_point[url] = pt
+        except Exception:
+            pass
+        finally:
+            queue.task_done()
+    await page.close()
+
+async def fetch_with_playwright():
     raw_races = []
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page(locale="ja-JP")
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=True)
+        context = await browser.new_context(locale="ja-JP")
+        page = await context.new_page()
+        await page.route("**/*", block_heavy_resources)
 
         # 1. トップページから本日開催の場を特定
         print("[DEBUG] Opening https://autorace.jp/ ...")
-        page.goto("https://autorace.jp/", wait_until="networkidle", timeout=30000)
-        links = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
+        await page.goto("https://autorace.jp/", wait_until="networkidle", timeout=30000)
+        links = await page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
         program_links = sorted(set(l for l in links if "Program" in l and today_str in l))
         print(f"[DEBUG] Found {len(program_links)} program links")
 
@@ -136,9 +164,9 @@ def fetch_with_playwright():
             for race_num in range(1, 13):
                 url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_{race_num}"
                 try:
-                    page.goto(url, wait_until="networkidle", timeout=20000)
-                    page.wait_for_timeout(800)
-                    r = parse_race_skeleton(page.content(), track_id, track_name, race_num)
+                    await page.goto(url, wait_until="networkidle", timeout=20000)
+                    await page.wait_for_timeout(500)
+                    r = parse_race_skeleton(await page.content(), track_id, track_name, race_num)
                     if not r:
                         break
                     raw_races.append(r)
@@ -146,9 +174,10 @@ def fetch_with_playwright():
                     print(f"[DEBUG] Error on {track_name} {race_num}R: {e}")
                     break
 
+        await page.close()
         print(f"[DEBUG] Parsed {len(raw_races)} race skeletons")
 
-        # 3. 登場する全選手のプロフィールURLを収集し、審査ポイントを取得
+        # 3. 登場する全選手のプロフィールURLを5タブ並列で取得
         profile_urls = sorted(set(
             racer["profileUrl"]
             for race in raw_races
@@ -159,48 +188,18 @@ def fetch_with_playwright():
 
         url_to_point = {}
         if profile_urls:
-            # 最初の1人をテスト取得し、fetchで高速取得できるか確認
-            test_url = profile_urls[0]
-            print(f"[DEBUG] Testing profile URL: {test_url}")
-            page.goto(test_url, wait_until="networkidle", timeout=20000)
-            page.wait_for_timeout(800)
-            test_html = page.content()
-            test_pt = extract_point_from_profile_html(test_html)
-            print(f"[DEBUG] Test profile point: {test_pt}")
+            queue = asyncio.Queue()
+            for u in profile_urls:
+                queue.put_nowait(u)
 
-            if test_pt is None:
-                # 見つからなかった場合、プロフィール内のキーワード周辺をデバッグ出力
-                txt = BeautifulSoup(test_html, "html.parser").get_text(" ", strip=True)
-                idx = txt.find("ポイント")
-                if idx != -1:
-                    print(f"[DEBUG] Profile around 'ポイント': {txt[max(0, idx-30):idx+80]}")
-                else:
-                    print(f"[DEBUG] Profile sample text: {txt[:300]}")
-            else:
-                url_to_point[test_url] = test_pt
-                # 同一ドメイン内からブラウザのfetchで残りの選手を高速取得
-                remaining = profile_urls[1:]
-                # 10件ずつ並列取得
-                for i in range(0, len(remaining), 10):
-                    batch = remaining[i:i+10]
-                    html_list = page.evaluate("""async (urls) => {
-                        return await Promise.all(urls.map(async (u) => {
-                            try {
-                                const res = await fetch(u);
-                                return await res.text();
-                            } catch (e) {
-                                return "";
-                            }
-                        }));
-                    }""", batch)
-                    for u, h in zip(batch, html_list):
-                        pt = extract_point_from_profile_html(h)
-                        if pt is not None:
-                            url_to_point[u] = pt
+            workers = [
+                asyncio.create_task(fetch_profile_worker(context, queue, url_to_point))
+                for _ in range(5)
+            ]
+            await asyncio.gather(*workers)
+            print(f"[DEBUG] Fetched points for {len(url_to_point)} / {len(profile_urls)} players")
 
-                print(f"[DEBUG] Fetched points for {len(url_to_point)} / {len(profile_urls)} players")
-
-        browser.close()
+        await browser.close()
 
     # 4. レースデータに審査ポイントを紐づけて完成させる
     races_result = []
@@ -237,4 +236,4 @@ def fetch_with_playwright():
     print(f"[DEBUG] Finished. Saved {len(races_result)} races.")
 
 if __name__ == "__main__":
-    fetch_with_playwright()
+    asyncio.run(fetch_with_playwright())
