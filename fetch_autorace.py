@@ -33,15 +33,20 @@ def judge_time_band(start_time_str):
         return "day"
 
 def extract_point_from_profile_html(html):
-    """選手プロフィールページのHTMLから審査ポイントを抽出"""
+    """選手プロフィールページのHTMLから審査ポイントを抽出（1桁台・0.000にも対応）"""
     soup = BeautifulSoup(html, "html.parser")
     text = soup.get_text(" ", strip=True)
-    m = re.search(r'審査ポイント[^\d]{0,15}(\d{2,3}\.\d{3})', text)
+    # 「審査ポイント」の直後にある数値（1〜3桁 + 小数点3桁）
+    m = re.search(r'審査ポイント[^\d]{0,20}(\d{1,3}\.\d{3})', text)
     if m:
         return float(m.group(1))
-    m2 = re.search(r'[SAB]-\d{1,3}[^\d]{0,20}(\d{2,3}\.\d{3})', text)
+    # 現行ランク付近の数値
+    m2 = re.search(r'[SAB]-\d{1,3}[^\d]{0,30}(\d{1,3}\.\d{3})', text)
     if m2:
         return float(m2.group(1))
+    # 新人等で審査ポイントが「-」や「0」表記の場合
+    if re.search(r'審査ポイント\s*[-－―]', text):
+        return 0.0
     return None
 
 def parse_race_skeleton(html, track_id, track_name, race_num):
@@ -68,9 +73,10 @@ def parse_race_skeleton(html, track_id, track_name, race_num):
         if not rm:
             continue
 
-        if not cells[0].isdigit() or not (1 <= int(cells[0]) <= 8):
+        car_m = re.match(r'^([1-8])$', cells[0].strip())
+        if not car_m:
             continue
-        car_no = int(cells[0])
+        car_no = int(car_m.group(1))
         if car_no in seen_cars:
             continue
 
@@ -113,7 +119,7 @@ async def block_heavy_resources(route):
     else:
         await route.continue_()
 
-async def fetch_profile_worker(context, queue, url_to_point):
+async def fetch_profile_worker(context, queue, url_to_point, failed_urls):
     page = await context.new_page()
     await page.route("**/*", block_heavy_resources)
     while not queue.empty():
@@ -121,18 +127,26 @@ async def fetch_profile_worker(context, queue, url_to_point):
             url = queue.get_nowait()
         except asyncio.QueueEmpty:
             break
-        try:
-            await page.goto(url, wait_until="networkidle", timeout=20000)
-            pt = extract_point_from_profile_html(await page.content())
-            if pt is None:
-                await page.wait_for_timeout(800)
+
+        pt = None
+        # 最大3回までリトライして取りこぼしを防止
+        for attempt in range(3):
+            try:
+                await page.goto(url, wait_until="networkidle", timeout=25000)
                 pt = extract_point_from_profile_html(await page.content())
-            if pt is not None:
-                url_to_point[url] = pt
-        except Exception:
-            pass
-        finally:
-            queue.task_done()
+                if pt is None:
+                    await page.wait_for_timeout(1200)
+                    pt = extract_point_from_profile_html(await page.content())
+                if pt is not None:
+                    break
+            except Exception:
+                await page.wait_for_timeout(1000)
+
+        if pt is not None:
+            url_to_point[url] = pt
+        else:
+            failed_urls.append(url)
+        queue.task_done()
     await page.close()
 
 async def fetch_with_playwright():
@@ -143,7 +157,6 @@ async def fetch_with_playwright():
         page = await context.new_page()
         await page.route("**/*", block_heavy_resources)
 
-        # 1. トップページから本日開催の場を特定
         print("[DEBUG] Opening https://autorace.jp/ ...")
         await page.goto("https://autorace.jp/", wait_until="networkidle", timeout=30000)
         links = await page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
@@ -159,13 +172,12 @@ async def fetch_with_playwright():
         if not active_tracks:
             active_tracks = TRACKS
 
-        # 2. 各場の1R〜12Rの出走表を取得
         for track_id, track_name in active_tracks.items():
             for race_num in range(1, 13):
                 url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_{race_num}"
                 try:
                     await page.goto(url, wait_until="networkidle", timeout=20000)
-                    await page.wait_for_timeout(500)
+                    await page.wait_for_timeout(600)
                     r = parse_race_skeleton(await page.content(), track_id, track_name, race_num)
                     if not r:
                         break
@@ -177,7 +189,6 @@ async def fetch_with_playwright():
         await page.close()
         print(f"[DEBUG] Parsed {len(raw_races)} race skeletons")
 
-        # 3. 登場する全選手のプロフィールURLを5タブ並列で取得
         profile_urls = sorted(set(
             racer["profileUrl"]
             for race in raw_races
@@ -187,21 +198,24 @@ async def fetch_with_playwright():
         print(f"[DEBUG] Unique player profile URLs: {len(profile_urls)}")
 
         url_to_point = {}
+        failed_urls = []
         if profile_urls:
             queue = asyncio.Queue()
             for u in profile_urls:
                 queue.put_nowait(u)
 
+            # 並列数を3に抑えてサーバー負荷・タイムアウトを軽減
             workers = [
-                asyncio.create_task(fetch_profile_worker(context, queue, url_to_point))
-                for _ in range(5)
+                asyncio.create_task(fetch_profile_worker(context, queue, url_to_point, failed_urls))
+                for _ in range(3)
             ]
             await asyncio.gather(*workers)
             print(f"[DEBUG] Fetched points for {len(url_to_point)} / {len(profile_urls)} players")
+            if failed_urls:
+                print(f"[DEBUG] Failed URLs ({len(failed_urls)}): {failed_urls[:5]}")
 
         await browser.close()
 
-    # 4. レースデータに審査ポイントを紐づけて完成させる
     races_result = []
     for race in raw_races:
         valid_racers = []
