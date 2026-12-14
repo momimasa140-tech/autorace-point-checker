@@ -1,5 +1,450 @@
 {
   "date": "2026-12-14",
-  "updatedAt": "2026-12-14 14:23:09 JST",
-  "races": []
+  "updatedAt": "2026-12-14 14:33:36 JST",
+  "races": [
+    {
+      "id": "iizuka_1R",
+      "track": "飯塚",
+      "raceNumber": 1,
+      "raceTitle": "一般戦",
+      "timeBand": "nighter",
+      "startTime": "20:17",
+      "racers": [
+        {
+          "car": 1,
+          "name": "岩元　　毅 Ｄ・ライフ 飯塚 19期 64歳 1級 B-94",
+          "lg": "飯塚",
+          "rank": "B-94",
+          "point": 45.312
+        },
+        {
+          "car": 3,
+          "name": "花元　初美 リスペクト 飯塚 8期 74歳 1級 B-124",
+          "lg": "飯塚",
+          "rank": "B-124",
+          "point": 57.253
+        }
+      ]
+    },
+    {
+      "id": "iizuka_2R",
+      "track": "飯塚",
+      "raceNumber": 2,
+      "raceTitle": "一般戦",
+      "timeBand": "nighter",
+      "startTime": "20:45",
+      "racers": [
+        {
+          "car": 3,
+          "name": "水口　寿治 キャビンＡ 飯塚 22期 57歳 1級 B-47",
+          "lg": "飯塚",
+          "rank": "B-47",
+          "point": 55.338
+        },
+        {
+          "car": 4,
+          "name": "水崎　正二 アイ・ウィル 飯塚 19期 62歳 1級 B-4",
+          "lg": "飯塚",
+          "rank": "B-4",
+          "point": 58.983
+        },
+        {
+          "car": 5,
+          "name": "青山　文敏 ＯＨ・セルフ 飯塚 16期 69歳 1級 A-206",
+          "lg": "飯塚",
+          "rank": "A-206",
+          "point": 62.459
+        }
+      ]
+    },
+    {
+      "id": "iizuka_4R",
+      "track": "飯塚",
+      "raceNumber": 4,
+      "raceTitle": "一般戦",
+      "timeBand": "midnight",
+      "startTime": "21:42",
+      "racers": [
+        {
+          "car": 2,
+          "name": "橋本　優一 ファウスト０２ 浜松 21期 59歳 1級 B-56",
+          "lg": "飯塚",
+          "rank": "B-56",
+          "point": 53.33
+        },
+        {
+          "car": 5,
+          "name": "片岡　賢児 カルコーク 飯塚 21期 59歳 1級 A-188",
+          "lg": "飯塚",
+          "rank": "A-188",
+          "point": 64.155
+        }
+      ]
+    },
+    {
+      "id": "iizuka_6R",
+      "track": "飯塚",
+      "raceNumber": 6,
+      "raceTitle": "準決勝戦",
+      "timeBand": "midnight",
+      "startTime": "22:41",
+      "racers": [
+        {
+          "car": 2,
+          "name": "花元　初美 リスペクト 飯塚 8期 74歳 1級 B-124",
+          "lg": "飯塚",
+          "rank": "B-124",
+          "point": 57.253
+        },
+        {
+          "car": 3,
+          "name": "桜木　公和 ハナミチ 飯塚 24期 54歳 1級 A-216",
+          "lg": "飯塚",
+          "rank": "A-216",
+          "point": 61.231
+        }
+      ]
+    },
+    {
+      "id": "isesaki_1R",
+      "track": "伊勢崎",
+      "raceNumber": 1,
+      "raceTitle": "一般戦",
+      "timeBand": "morning",
+      "startTime": "10:54",
+      "racers": [
+        {
+          "car": 2,
+          "name": "北爪　勝義 アクティブ７ 伊勢崎 23期 53歳 1級 B-6",
+          "lg": "伊勢崎",
+          "rank": "B-6",
+          "point": 58.818
+        },
+        {
+          "car": 3,
+          "name": "岡本　信一 スタイナーＳ 山陽 22期 58歳 1級 B-46",
+          "lg": "伊勢崎",
+          "rank": "B-46",
+          "point": 55.413
+        },
+        {
+          "car": 4,
+          "name": "中村　浩章 サムライ・１ 伊勢崎 22期 57歳 1級 B-10",
+          "lg": "伊勢崎",
+          "rank": "B-10",
+          "point": 58.535
+        }
+      ]
+    },
+    {
+      "id": "isesaki_2R",
+      "track": "伊勢崎",
+      "raceNumber": 2,
+      "raceTitle": "一般戦",
+      "timeBand": "day",
+      "startTime": "11:19",
+      "racers": [
+        {
+          "car": 2,
+          "name": "竹島　繁夫 シュハリＴＹ 伊勢崎 14期 69歳 1級 B-104",
+          "lg": "伊勢崎",
+          "rank": "B-104",
+          "point": 42.763
+        },
+        {
+          "car": 5,
+          "name": "野沢　守弘 サンタナ 伊勢崎 20期 62歳 1級 A-229",
+          "lg": "伊勢崎",
+          "rank": "A-229",
+          "point": 59.624
+        }
+      ]
+    },
+    {
+      "id": "isesaki_3R",
+      "track": "伊勢崎",
+      "raceNumber": 3,
+      "raceTitle": "一般戦",
+      "timeBand": "day",
+      "startTime": "11:45",
+      "racers": [
+        {
+          "car": 2,
+          "name": "伊藤　幸人 Ｅランスー 伊勢崎 19期 63歳 1級 B-98",
+          "lg": "伊勢崎",
+          "rank": "B-98",
+          "point": 44.302
+        },
+        {
+          "car": 3,
+          "name": "米里　信秀 トクノシマ 伊勢崎 19期 64歳 1級 B-62",
+          "lg": "伊勢崎",
+          "rank": "B-62",
+          "point": 52.897
+        },
+        {
+          "car": 4,
+          "name": "杉本　雅彦 ワープ 山陽 14期 71歳 1級 B-72",
+          "lg": "伊勢崎",
+          "rank": "B-72",
+          "point": 51.353
+        },
+        {
+          "car": 5,
+          "name": "青嶋　裕治 キックオフ１ 浜松 24期 53歳 1級 B-20",
+          "lg": "伊勢崎",
+          "rank": "B-20",
+          "point": 57.602
+        },
+        {
+          "car": 7,
+          "name": "谷川　一貴 ファッツ 伊勢崎 23期 53歳 1級 A-154",
+          "lg": "伊勢崎",
+          "rank": "A-154",
+          "point": 66.363
+        }
+      ]
+    },
+    {
+      "id": "isesaki_4R",
+      "track": "伊勢崎",
+      "raceNumber": 4,
+      "raceTitle": "一般戦",
+      "timeBand": "day",
+      "startTime": "12:13",
+      "racers": [
+        {
+          "car": 1,
+          "name": "荒川　哲也 イケコプター 伊勢崎 23期 53歳 1級 B-58",
+          "lg": "伊勢崎",
+          "rank": "B-58",
+          "point": 53.293
+        },
+        {
+          "car": 7,
+          "name": "西村　義正 マグナム 山陽 17期 68歳 1級 B-13",
+          "lg": "伊勢崎",
+          "rank": "B-13",
+          "point": 58.341
+        }
+      ]
+    },
+    {
+      "id": "isesaki_6R",
+      "track": "伊勢崎",
+      "raceNumber": 6,
+      "raceTitle": "一般戦",
+      "timeBand": "day",
+      "startTime": "13:11",
+      "racers": [
+        {
+          "car": 1,
+          "name": "松本　　渉 クイーン 伊勢崎 19期 64歳 1級 B-96",
+          "lg": "伊勢崎",
+          "rank": "B-96",
+          "point": 44.896
+        },
+        {
+          "car": 2,
+          "name": "宍戸　幸雄 ファイナル 伊勢崎 14期 70歳 1級 B-103",
+          "lg": "伊勢崎",
+          "rank": "B-103",
+          "point": 42.946
+        },
+        {
+          "car": 3,
+          "name": "保永　高男 スカイハイ 伊勢崎 17期 68歳 1級 B-84",
+          "lg": "伊勢崎",
+          "rank": "B-84",
+          "point": 47.842
+        },
+        {
+          "car": 6,
+          "name": "池田　康範 ＮＳマハロ 山陽 21期 59歳 1級 B-35",
+          "lg": "伊勢崎",
+          "rank": "B-35",
+          "point": 56.532
+        }
+      ]
+    },
+    {
+      "id": "isesaki_7R",
+      "track": "伊勢崎",
+      "raceNumber": 7,
+      "raceTitle": "一般戦",
+      "timeBand": "day",
+      "startTime": "13:41",
+      "racers": [
+        {
+          "car": 2,
+          "name": "原田　富夫 パトリオット 伊勢崎 21期 57歳 1級 B-83",
+          "lg": "伊勢崎",
+          "rank": "B-83",
+          "point": 47.864
+        },
+        {
+          "car": 3,
+          "name": "藤本　　剛 チャンピオンＴ 山陽 13期 73歳 1級 B-31",
+          "lg": "伊勢崎",
+          "rank": "B-31",
+          "point": 56.643
+        },
+        {
+          "car": 5,
+          "name": "鈴木　清市 クールＲＦ 伊勢崎 14期 73歳 1級 A-176",
+          "lg": "伊勢崎",
+          "rank": "A-176",
+          "point": 64.864
+        },
+        {
+          "car": 6,
+          "name": "清水　　卓 ＮＥＤグランパ 伊勢崎 19期 60歳 1級 A-226",
+          "lg": "伊勢崎",
+          "rank": "A-226",
+          "point": 59.76
+        }
+      ]
+    },
+    {
+      "id": "isesaki_8R",
+      "track": "伊勢崎",
+      "raceNumber": 8,
+      "raceTitle": "一般戦",
+      "timeBand": "day",
+      "startTime": "14:12",
+      "racers": [
+        {
+          "car": 3,
+          "name": "西崎　洋一郎 エムズ 山陽 22期 54歳 1級 B-66",
+          "lg": "伊勢崎",
+          "rank": "B-66",
+          "point": 52.493
+        },
+        {
+          "car": 4,
+          "name": "白次　義孝 ヨシカラス 伊勢崎 23期 54歳 1級 A-149",
+          "lg": "伊勢崎",
+          "rank": "A-149",
+          "point": 66.743
+        },
+        {
+          "car": 6,
+          "name": "栗原　勝測 サバイバルＭＫ 伊勢崎 20期 62歳 1級 A-185",
+          "lg": "伊勢崎",
+          "rank": "A-185",
+          "point": 64.276
+        },
+        {
+          "car": 8,
+          "name": "岩田　行雄 ミステリアス 伊勢崎 15期 69歳 1級 A-109",
+          "lg": "伊勢崎",
+          "rank": "A-109",
+          "point": 70.62
+        }
+      ]
+    },
+    {
+      "id": "isesaki_9R",
+      "track": "伊勢崎",
+      "raceNumber": 9,
+      "raceTitle": "準決勝戦",
+      "timeBand": "day",
+      "startTime": "14:44",
+      "racers": [
+        {
+          "car": 1,
+          "name": "笠原　三義 Ｋエベル 伊勢崎 24期 53歳 1級 B-40",
+          "lg": "伊勢崎",
+          "rank": "B-40",
+          "point": 55.943
+        },
+        {
+          "car": 2,
+          "name": "木村　義明 アイギス 伊勢崎 22期 58歳 1級 A-184",
+          "lg": "伊勢崎",
+          "rank": "A-184",
+          "point": 64.368
+        },
+        {
+          "car": 8,
+          "name": "青島　正樹 ギグ 浜松 22期 54歳 1級 S-34",
+          "lg": "伊勢崎",
+          "rank": "S-34",
+          "point": 93.171
+        }
+      ]
+    },
+    {
+      "id": "isesaki_10R",
+      "track": "伊勢崎",
+      "raceNumber": 10,
+      "raceTitle": "準決勝戦",
+      "timeBand": "day",
+      "startTime": "15:16",
+      "racers": [
+        {
+          "car": 1,
+          "name": "竹内　正浩 ドクターＪ 伊勢崎 21期 57歳 1級 A-224",
+          "lg": "伊勢崎",
+          "rank": "A-224",
+          "point": 59.82
+        },
+        {
+          "car": 6,
+          "name": "鈴木　　清 ウィンザー 川口 23期 53歳 1級 A-115",
+          "lg": "伊勢崎",
+          "rank": "A-115",
+          "point": 69.85
+        }
+      ]
+    },
+    {
+      "id": "isesaki_11R",
+      "track": "伊勢崎",
+      "raceNumber": 11,
+      "raceTitle": "準決勝戦",
+      "timeBand": "day",
+      "startTime": "15:54",
+      "racers": [
+        {
+          "car": 1,
+          "name": "矢内　昌木 ダイジュＴＲ 伊勢崎 20期 60歳 1級 B-3",
+          "lg": "伊勢崎",
+          "rank": "B-3",
+          "point": 59.004
+        },
+        {
+          "car": 4,
+          "name": "新井　　淳 ヘルベチカ 伊勢崎 23期 56歳 1級 A-88",
+          "lg": "伊勢崎",
+          "rank": "A-88",
+          "point": 72.102
+        }
+      ]
+    },
+    {
+      "id": "isesaki_12R",
+      "track": "伊勢崎",
+      "raceNumber": 12,
+      "raceTitle": "準決勝戦",
+      "timeBand": "day",
+      "startTime": "16:33",
+      "racers": [
+        {
+          "car": 1,
+          "name": "伊藤　弘幸 アンディス 伊勢崎 16期 68歳 1級 A-231",
+          "lg": "伊勢崎",
+          "rank": "A-231",
+          "point": 59.384
+        },
+        {
+          "car": 4,
+          "name": "吉松　憲治 リデュース１０ 山陽 21期 59歳 1級 B-14",
+          "lg": "伊勢崎",
+          "rank": "B-14",
+          "point": 58.2
+        }
+      ]
+    }
+  ]
 }
