@@ -30,100 +30,46 @@ def judge_time_band(start_time_str):
     except Exception:
         return "day"
 
-def fetch_ranking_map(page, ranking_url):
-    """公式ランキングページから ランク(S-1等) -> 審査ポイント の辞書を作成"""
-    rank_map = {}
-    if not ranking_url:
-        return rank_map
-    try:
-        print(f"[DEBUG] Fetching ranking map from: {ranking_url}")
-        page.goto(ranking_url, wait_until="networkidle", timeout=30000)
-        page.wait_for_timeout(1500)
-        soup = BeautifulSoup(page.content(), "html.parser")
-        rank_re = re.compile(r'([SAB]-\d{1,3})')
-        pt_re = re.compile(r'(?<!\d)(\d{2,3}\.\d{3})(?!\d)')
-
-        for tr in soup.find_all("tr"):
-            txt = tr.get_text(" ", strip=True)
-            rm = rank_re.search(txt)
-            pm = pt_re.search(txt)
-            if rm and pm:
-                rank_map[rm.group(1)] = float(pm.group(1))
-        print(f"[DEBUG] Loaded {len(rank_map)} racers from ranking page")
-    except Exception as e:
-        print(f"[DEBUG] Ranking fetch error: {e}")
-    return rank_map
-
-def parse_race_page(html, track_id, track_name, race_num, rank_map):
-    soup = BeautifulSoup(html, "html.parser")
-    page_text = soup.get_text(" ", strip=True)
-
-    t_match = re.search(r'発走予定時刻[^\d]*(\d{1,2}:\d{2})', page_text) or re.search(r'(\d{1,2}:\d{2})', page_text)
-    start_time = t_match.group(1) if t_match else "15:00"
-
-    title_match = re.search(r'(予選|一般戦|選抜戦|準決勝戦|優勝戦|特別予選|オープン戦)', page_text)
-    race_title = title_match.group(1) if title_match else "予選"
-
-    racers = []
-    seen_cars = set()
-
-    # 日本語と隣接していてもマッチするように \b を外した正規表現
-    rank_re = re.compile(r'([SAB]-\d{1,3})')
-    pt_re = re.compile(r'(?<!\d)(\d{2,3}\.\d{3})(?!\d)')
-
-    for tr in soup.find_all("tr"):
-        txt = tr.get_text(" ", strip=True)
-        if len(txt) < 8 or len(txt) > 500:
-            continue
-
-        rm = rank_re.search(txt)
-        if not rm:
-            continue
-        rank = rm.group(1)
-
-        # 審査ポイント：行内から取得できればそれを使い、なければランキング表から補完
-        pm = pt_re.search(txt)
-        if pm:
-            point = float(pm.group(1))
-        elif rank in rank_map:
-            point = rank_map[rank]
-        else:
-            continue
-
-        # 車番の抽出
-        car_m = re.match(r'^([1-8])\D', txt)
-        car_no = int(car_m.group(1)) if car_m else (len(racers) + 1)
-        if car_no in seen_cars or car_no > 8:
-            continue
-
-        # 選手名の抽出
-        name = f"{car_no}号車選手"
-        for nc in re.findall(r'[一-龥々ヶ]{1,4}[\s ]*[一-龥ぁ-んァ-ヶ々]{1,4}', txt):
-            clean_nc = nc.strip()
-            if clean_nc not in ["川口", "伊勢崎", "浜松", "飯塚", "山陽", "予選", "一般戦", "準決勝戦", "優勝戦", "審査ポイント", "発走予定時刻"]:
-                name = clean_nc
-                break
-
-        seen_cars.add(car_no)
-        racers.append({
-            "car": car_no,
-            "name": name,
-            "lg": track_name,
-            "rank": rank,
-            "point": point
-        })
-
-    if len(racers) >= 2:
-        return {
-            "id": f"{track_id}_{race_num}R",
-            "track": track_name,
-            "raceNumber": race_num,
-            "raceTitle": race_title,
-            "timeBand": judge_time_band(start_time),
-            "startTime": start_time,
-            "racers": racers
-        }
-    return None
+def extract_racers_from_json(data):
+    """JSONデータ内から選手リスト（車番・選手名・ランク・審査ポイント）を再帰的に探索"""
+    found = []
+    if isinstance(data, list):
+        # 選手オブジェクトの配列かどうか判定
+        temp = []
+        for idx, item in enumerate(data):
+            if not isinstance(item, dict):
+                continue
+            item_str = json.dumps(item, ensure_ascii=False)
+            rank_m = re.search(r'([SAB]-?\d{1,3})', item_str)
+            pt_m = re.search(r'(\d{2,3}\.\d{3})', item_str)
+            if rank_m and pt_m:
+                # 名前・車番をキー名から推測
+                name = None
+                car = idx + 1
+                for k, v in item.items():
+                    kl = k.lower()
+                    if isinstance(v, str) and ("name" in kl or "racer" in kl) and re.search(r'[一-龥ぁ-んァ-ヶ]', v):
+                        name = v.strip()
+                    if ("car" in kl or "no" in kl or "frame" in kl) and str(v).isdigit() and 1 <= int(v) <= 8:
+                        car = int(v)
+                temp.append({
+                    "car": car,
+                    "name": name or f"{car}号車選手",
+                    "rank": rank_m.group(1),
+                    "point": float(pt_m.group(1))
+                })
+        if len(temp) >= 2:
+            return temp
+        for item in data:
+            res = extract_racers_from_json(item)
+            if res:
+                return res
+    elif isinstance(data, dict):
+        for v in data.values():
+            res = extract_racers_from_json(v)
+            if res:
+                return res
+    return found
 
 def fetch_with_playwright():
     races_result = []
@@ -133,20 +79,9 @@ def fetch_with_playwright():
 
         print("[DEBUG] Opening https://autorace.jp/ ...")
         page.goto("https://autorace.jp/", wait_until="networkidle", timeout=30000)
-        links = page.eval_on_selector_all("a[href]", "els => els.map(e => ({text: e.innerText.trim(), href: e.href}))")
-
-        # ランキングページのURLを探す
-        ranking_url = None
-        for l in links:
-            if "ランキング" in l["text"] or "ranking" in l["href"].lower():
-                ranking_url = l["href"]
-                break
-
-        program_links = sorted(set(l["href"] for l in links if "Program" in l["href"] and today_str in l["href"]))
+        links = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
+        program_links = sorted(set(l for l in links if "Program" in l and today_str in l))
         print(f"[DEBUG] Found {len(program_links)} program links")
-
-        # ランキング表から審査ポイント辞書を取得
-        rank_map = fetch_ranking_map(page, ranking_url)
 
         active_tracks = {}
         for l in program_links:
@@ -160,18 +95,59 @@ def fetch_with_playwright():
         for track_id, track_name in active_tracks.items():
             for race_num in range(1, 13):
                 url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_{race_num}"
+                captured_jsons = []
+
+                def handle_response(response):
+                    try:
+                        ct = response.headers.get("content-type", "")
+                        if "json" in ct.lower() and "autorace.jp" in response.url:
+                            captured_jsons.append((response.url, response.json()))
+                    except Exception:
+                        pass
+
+                page.on("response", handle_response)
                 try:
                     page.goto(url, wait_until="networkidle", timeout=20000)
                     page.wait_for_timeout(1200)
-                    r = parse_race_page(page.content(), track_id, track_name, race_num, rank_map)
-                    if not r:
-                        if race_num == 1:
-                            print(f"[DEBUG] {track_name} 1R: no data")
+                finally:
+                    page.remove_listener("response", handle_response)
+
+                racers = []
+                for api_url, jdata in captured_jsons:
+                    racers = extract_racers_from_json(jdata)
+                    if racers:
                         break
-                    races_result.append(r)
-                    print(f"[DEBUG] {track_name} {race_num}R: OK ({len(r['racers'])} racers)")
-                except Exception as e:
-                    print(f"[DEBUG] Error on {track_name} {race_num}R: {e}")
+
+                html = page.content()
+                soup = BeautifulSoup(html, "html.parser")
+                page_text = soup.get_text(" ", strip=True)
+                t_match = re.search(r'発走予定時刻[^\d]*(\d{1,2}:\d{2})', page_text) or re.search(r'(\d{1,2}:\d{2})', page_text)
+                start_time = t_match.group(1) if t_match else "15:00"
+                title_match = re.search(r'(予選|一般戦|選抜戦|準決勝戦|優勝戦|特別予選|オープン戦)', page_text)
+                race_title = title_match.group(1) if title_match else "予選"
+
+                if racers:
+                    for r in racers:
+                        r["lg"] = track_name
+                    races_result.append({
+                        "id": f"{track_id}_{race_num}R",
+                        "track": track_name,
+                        "raceNumber": race_num,
+                        "raceTitle": race_title,
+                        "timeBand": judge_time_band(start_time),
+                        "startTime": start_time,
+                        "racers": racers
+                    })
+                    print(f"[DEBUG] {track_name} {race_num}R: OK ({len(racers)} racers)")
+                else:
+                    if race_num == 1:
+                        print(f"[DEBUG] {track_name} 1R: no data. Captured JSON URLs: {[u for u, _ in captured_jsons[:5]]}")
+                        # ランクを含む最初の行の生テキストを1件だけ出力して構造を確認
+                        for tr in soup.find_all("tr"):
+                            txt = tr.get_text(" | ", strip=True)
+                            if re.search(r'[SAB]-\d{1,3}', txt):
+                                print(f"[DEBUG] Sample TR: {txt[:200]}")
+                                break
                     break
 
         browser.close()
