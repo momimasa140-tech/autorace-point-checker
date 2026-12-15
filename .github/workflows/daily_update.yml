@@ -2,9 +2,10 @@ name: Daily AutoRace Point Gap Update
 
 on:
   schedule:
-    # 毎日 UTC 01:00 = 日本時間 (JST) 10:00 に自動実行
-    - cron: '0 1 * * *'
-  workflow_dispatch:
+    # 毎日 UTC 00:17 = 日本時間 (JST) 09:17 に自動実行
+    - cron: '17 0 * * *'
+    # 念のため夕方 UTC 06:17 = 日本時間 (JST) 15:17 にも自動実行
+    - cron: '17 6 * * *'
 
 permissions:
   contents: write
