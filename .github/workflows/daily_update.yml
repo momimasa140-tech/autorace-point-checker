@@ -4,14 +4,13 @@ on:
   schedule:
     # 毎日 UTC 00:17 = 日本時間 (JST) 09:17 に自動実行
     - cron: '17 0 * * *'
-    # 念のため夕方 UTC 06:17 = 日本時間 (JST) 15:17 にも自動実行
+    # 夕方 UTC 06:17 = 日本時間 (JST) 15:17 にも自動実行
     - cron: '17 6 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# 同時実行による保存エラーを防止
 concurrency:
   group: update-autorace-data
   cancel-in-progress: false
@@ -45,6 +44,6 @@ jobs:
           git add data.json
           if ! git diff --staged --quiet; then
             git commit -m "Auto update autorace data"
-            git pull --rebase origin main
+            git pull --rebase -X theirs origin main
             git push
           fi
