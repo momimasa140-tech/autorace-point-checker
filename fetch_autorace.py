@@ -36,15 +36,12 @@ def extract_point_from_profile_html(html):
     """選手プロフィールページのHTMLから審査ポイントを抽出（1桁台・0.000にも対応）"""
     soup = BeautifulSoup(html, "html.parser")
     text = soup.get_text(" ", strip=True)
-    # 「審査ポイント」の直後にある数値（1〜3桁 + 小数点3桁）
     m = re.search(r'審査ポイント[^\d]{0,20}(\d{1,3}\.\d{3})', text)
     if m:
         return float(m.group(1))
-    # 現行ランク付近の数値
     m2 = re.search(r'[SAB]-\d{1,3}[^\d]{0,30}(\d{1,3}\.\d{3})', text)
     if m2:
         return float(m2.group(1))
-    # 新人等で審査ポイントが「-」や「0」表記の場合
     if re.search(r'審査ポイント\s*[-－―]', text):
         return 0.0
     return None
@@ -119,6 +116,21 @@ async def block_heavy_resources(route):
     else:
         await route.continue_()
 
+async def fetch_single_race(page, track_id, track_name, race_num):
+    """1レース分の出走表を取得（最大2回リトライ）"""
+    url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_{race_num}"
+    for attempt in range(2):
+        try:
+            await page.goto(url, wait_until="networkidle", timeout=25000)
+            await page.wait_for_timeout(700)
+            r = parse_race_skeleton(await page.content(), track_id, track_name, race_num)
+            if r:
+                return r
+        except Exception as e:
+            print(f"[DEBUG] Retry {attempt+1} on {track_name} {race_num}R: {e}")
+            await page.wait_for_timeout(1000)
+    return None
+
 async def fetch_profile_worker(context, queue, url_to_point, failed_urls):
     page = await context.new_page()
     await page.route("**/*", block_heavy_resources)
@@ -129,7 +141,6 @@ async def fetch_profile_worker(context, queue, url_to_point, failed_urls):
             break
 
         pt = None
-        # 最大3回までリトライして取りこぼしを防止
         for attempt in range(3):
             try:
                 await page.goto(url, wait_until="networkidle", timeout=25000)
@@ -157,37 +168,35 @@ async def fetch_with_playwright():
         page = await context.new_page()
         await page.route("**/*", block_heavy_resources)
 
-        print("[DEBUG] Opening https://autorace.jp/ ...")
-        await page.goto("https://autorace.jp/", wait_until="networkidle", timeout=30000)
-        links = await page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
-        program_links = sorted(set(l for l in links if "Program" in l and today_str in l))
-        print(f"[DEBUG] Found {len(program_links)} program links")
+        # 全5場を直接チェック（トップページのリンク有無に依存しない）
+        for track_id, track_name in TRACKS.items():
+            print(f"[DEBUG] Checking {track_name} 1R...")
+            r1 = await fetch_single_race(page, track_id, track_name, 1)
+            if not r1:
+                print(f"[DEBUG] {track_name}: no race today")
+                continue
 
-        active_tracks = {}
-        for l in program_links:
-            for tid, tname in TRACKS.items():
-                if tid in l.lower():
-                    active_tracks[tid] = tname
+            track_count = 1
+            raw_races.append(r1)
+            consecutive_misses = 0
 
-        if not active_tracks:
-            active_tracks = TRACKS
-
-        for track_id, track_name in active_tracks.items():
-            for race_num in range(1, 13):
-                url = f"https://autorace.jp/race_info/Program/{track_id}/{today_str}_{race_num}"
-                try:
-                    await page.goto(url, wait_until="networkidle", timeout=20000)
-                    await page.wait_for_timeout(600)
-                    r = parse_race_skeleton(await page.content(), track_id, track_name, race_num)
-                    if not r:
-                        break
+            # 2R〜12Rを取得（単発エラーでは打ち切らず、2連続未取得で終了）
+            for race_num in range(2, 13):
+                r = await fetch_single_race(page, track_id, track_name, race_num)
+                if r:
                     raw_races.append(r)
-                except Exception as e:
-                    print(f"[DEBUG] Error on {track_name} {race_num}R: {e}")
-                    break
+                    track_count += 1
+                    consecutive_misses = 0
+                else:
+                    consecutive_misses += 1
+                    print(f"[DEBUG] {track_name} {race_num}R: not found (miss {consecutive_misses}/2)")
+                    if consecutive_misses >= 2:
+                        break
+
+            print(f"[DEBUG] {track_name}: collected {track_count} races")
 
         await page.close()
-        print(f"[DEBUG] Parsed {len(raw_races)} race skeletons")
+        print(f"[DEBUG] Total parsed race skeletons: {len(raw_races)}")
 
         profile_urls = sorted(set(
             racer["profileUrl"]
@@ -204,7 +213,6 @@ async def fetch_with_playwright():
             for u in profile_urls:
                 queue.put_nowait(u)
 
-            # 並列数を3に抑えてサーバー負荷・タイムアウトを軽減
             workers = [
                 asyncio.create_task(fetch_profile_worker(context, queue, url_to_point, failed_urls))
                 for _ in range(3)
