@@ -6,9 +6,15 @@ on:
     - cron: '17 0 * * *'
     # 念のため夕方 UTC 06:17 = 日本時間 (JST) 15:17 にも自動実行
     - cron: '17 6 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+# 同時実行による保存エラーを防止
+concurrency:
+  group: update-autorace-data
+  cancel-in-progress: false
 
 jobs:
   update-data:
@@ -37,4 +43,8 @@ jobs:
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add data.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update autorace data" && git push)
+          if ! git diff --staged --quiet; then
+            git commit -m "Auto update autorace data"
+            git pull --rebase origin main
+            git push
+          fi
