@@ -10,13 +10,17 @@ JST = timezone(timedelta(hours=+9), 'JST')
 now_jst = datetime.now(JST)
 today_str = now_jst.strftime('%Y-%m-%d')
 
-TRACKS = {
-    "kawaguchi": "川口",
-    "isesaki": "伊勢崎",
-    "hamamatsu": "浜松",
-    "iizuka": "飯塚",
-    "sanyo": "山陽",
-}
+# 表記ゆれ（sanyou / sanyo）にも対応
+TRACK_SLUGS = [
+    ("kawaguchi", "川口"),
+    ("isesaki", "伊勢崎"),
+    ("hamamatsu", "浜松"),
+    ("iizuka", "飯塚"),
+    ("sanyou", "山陽"),
+    ("sanyo", "山陽"),
+]
+
+SLUG_TO_NAME = dict(TRACK_SLUGS)
 
 def judge_time_band(start_time_str):
     try:
@@ -37,21 +41,17 @@ def extract_point_from_profile_html(html):
     soup = BeautifulSoup(html, "html.parser")
     text = soup.get_text(" ", strip=True)
 
-    # 1. 「審査ポイント」の後ろにある数値（小数点1〜3桁）
     m = re.search(r'審査ポイント[^\d\-－―]{0,30}(\d{1,3}\.\d{1,3})', text)
     if m:
         return float(m.group(1))
 
-    # 2. 現行ランク付近の数値（小数点3桁）
     m2 = re.search(r'[SAB]-\d{1,3}[^\d]{0,40}(\d{1,3}\.\d{3})', text)
     if m2:
         return float(m2.group(1))
 
-    # 3. 新人等で「審査ポイント -」や「審査ポイント 0」表記の場合
     if re.search(r'審査ポイント\s*([-－―]|0(?:\.0+)?(?:\D|$))', text):
         return 0.0
 
-    # 4. 「審査ポイント」の項目自体がなく、2級車・新人等の場合
     if "審査ポイント" not in text and ("2級" in text or "新" in text):
         return 0.0
 
@@ -142,7 +142,7 @@ async def fetch_single_race(page, track_id, track_name, race_num):
             await page.wait_for_timeout(1000)
     return None
 
-async def fetch_profile_worker(context, queue, url_to_point, failed_urls, failed_samples):
+async def fetch_profile_worker(context, queue, url_to_point, failed_urls):
     page = await context.new_page()
     await page.route("**/*", block_heavy_resources)
     while not queue.empty():
@@ -152,16 +152,13 @@ async def fetch_profile_worker(context, queue, url_to_point, failed_urls, failed
             break
 
         pt = None
-        last_html = ""
         for attempt in range(3):
             try:
                 await page.goto(url, wait_until="networkidle", timeout=25000)
-                last_html = await page.content()
-                pt = extract_point_from_profile_html(last_html)
+                pt = extract_point_from_profile_html(await page.content())
                 if pt is None:
                     await page.wait_for_timeout(1200)
-                    last_html = await page.content()
-                    pt = extract_point_from_profile_html(last_html)
+                    pt = extract_point_from_profile_html(await page.content())
                 if pt is not None:
                     break
             except Exception:
@@ -171,11 +168,6 @@ async def fetch_profile_worker(context, queue, url_to_point, failed_urls, failed
             url_to_point[url] = pt
         else:
             failed_urls.append(url)
-            if len(failed_samples) == 0 and last_html:
-                txt = BeautifulSoup(last_html, "html.parser").get_text(" ", strip=True)
-                idx = txt.find("審査")
-                snippet = txt[max(0, idx-20):idx+80] if idx != -1 else txt[:150]
-                failed_samples.append(f"{url} -> {snippet}")
         queue.task_done()
     await page.close()
 
@@ -187,14 +179,41 @@ async def fetch_with_playwright():
         page = await context.new_page()
         await page.route("**/*", block_heavy_resources)
 
-        # 全5場を直接チェック
-        for track_id, track_name in TRACKS.items():
-            print(f"[DEBUG] Checking {track_name} 1R...")
-            r1 = await fetch_single_race(page, track_id, track_name, 1)
-            if not r1:
-                print(f"[DEBUG] {track_name}: no race today")
+        # 1. トップページから本日開催のProgramリンクを自動検出（正確なURLスラッグを取得）
+        discovered_slugs = []
+        try:
+            print("[DEBUG] Opening https://autorace.jp/ to detect active track URLs...")
+            await page.goto("https://autorace.jp/", wait_until="networkidle", timeout=30000)
+            links = await page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
+            for l in sorted(set(links)):
+                m = re.search(rf'/race_info/Program/([^/]+)/{today_str}_\d+', l)
+                if m:
+                    slug = m.group(1)
+                    if slug not in [s for s, _ in discovered_slugs]:
+                        tname = SLUG_TO_NAME.get(slug.lower(), slug)
+                        discovered_slugs.append((slug, tname))
+                        print(f"[DEBUG] Discovered from top page: {tname} (slug={slug})")
+        except Exception as e:
+            print(f"[DEBUG] Top page check skipped: {e}")
+
+        # 2. 自動検出した場＋全5場リストを重複なくチェック
+        candidates = list(discovered_slugs)
+        for slug, tname in TRACK_SLUGS:
+            if slug not in [s for s, _ in candidates]:
+                candidates.append((slug, tname))
+
+        collected_track_names = set()
+        for track_id, track_name in candidates:
+            if track_name in collected_track_names:
                 continue
 
+            print(f"[DEBUG] Checking {track_name} ({track_id}) 1R...")
+            r1 = await fetch_single_race(page, track_id, track_name, 1)
+            if not r1:
+                print(f"[DEBUG] {track_name} ({track_id}): no race today")
+                continue
+
+            collected_track_names.add(track_name)
             track_count = 1
             raw_races.append(r1)
             consecutive_misses = 0
@@ -226,22 +245,19 @@ async def fetch_with_playwright():
 
         url_to_point = {}
         failed_urls = []
-        failed_samples = []
         if profile_urls:
             queue = asyncio.Queue()
             for u in profile_urls:
                 queue.put_nowait(u)
 
             workers = [
-                asyncio.create_task(fetch_profile_worker(context, queue, url_to_point, failed_urls, failed_samples))
+                asyncio.create_task(fetch_profile_worker(context, queue, url_to_point, failed_urls))
                 for _ in range(3)
             ]
             await asyncio.gather(*workers)
             print(f"[DEBUG] Fetched points for {len(url_to_point)} / {len(profile_urls)} players")
             if failed_urls:
                 print(f"[DEBUG] Failed URLs ({len(failed_urls)}): {failed_urls[:5]}")
-            if failed_samples:
-                print(f"[DEBUG] Failed sample: {failed_samples[0]}")
 
         await browser.close()
 
