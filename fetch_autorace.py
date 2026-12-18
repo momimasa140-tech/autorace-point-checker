@@ -33,17 +33,28 @@ def judge_time_band(start_time_str):
         return "day"
 
 def extract_point_from_profile_html(html):
-    """選手プロフィールページのHTMLから審査ポイントを抽出（1桁台・0.000にも対応）"""
+    """選手プロフィールページのHTMLから審査ポイントを抽出（若手・0点・表記ゆれ対応）"""
     soup = BeautifulSoup(html, "html.parser")
     text = soup.get_text(" ", strip=True)
-    m = re.search(r'審査ポイント[^\d]{0,20}(\d{1,3}\.\d{3})', text)
+
+    # 1. 「審査ポイント」の後ろにある数値（小数点1〜3桁）
+    m = re.search(r'審査ポイント[^\d\-－―]{0,30}(\d{1,3}\.\d{1,3})', text)
     if m:
         return float(m.group(1))
-    m2 = re.search(r'[SAB]-\d{1,3}[^\d]{0,30}(\d{1,3}\.\d{3})', text)
+
+    # 2. 現行ランク付近の数値（小数点3桁）
+    m2 = re.search(r'[SAB]-\d{1,3}[^\d]{0,40}(\d{1,3}\.\d{3})', text)
     if m2:
         return float(m2.group(1))
-    if re.search(r'審査ポイント\s*[-－―]', text):
+
+    # 3. 新人等で「審査ポイント -」や「審査ポイント 0」表記の場合
+    if re.search(r'審査ポイント\s*([-－―]|0(?:\.0+)?(?:\D|$))', text):
         return 0.0
+
+    # 4. 「審査ポイント」の項目自体がなく、2級車・新人等の場合
+    if "審査ポイント" not in text and ("2級" in text or "新" in text):
+        return 0.0
+
     return None
 
 def parse_race_skeleton(html, track_id, track_name, race_num):
@@ -131,7 +142,7 @@ async def fetch_single_race(page, track_id, track_name, race_num):
             await page.wait_for_timeout(1000)
     return None
 
-async def fetch_profile_worker(context, queue, url_to_point, failed_urls):
+async def fetch_profile_worker(context, queue, url_to_point, failed_urls, failed_samples):
     page = await context.new_page()
     await page.route("**/*", block_heavy_resources)
     while not queue.empty():
@@ -141,13 +152,16 @@ async def fetch_profile_worker(context, queue, url_to_point, failed_urls):
             break
 
         pt = None
+        last_html = ""
         for attempt in range(3):
             try:
                 await page.goto(url, wait_until="networkidle", timeout=25000)
-                pt = extract_point_from_profile_html(await page.content())
+                last_html = await page.content()
+                pt = extract_point_from_profile_html(last_html)
                 if pt is None:
                     await page.wait_for_timeout(1200)
-                    pt = extract_point_from_profile_html(await page.content())
+                    last_html = await page.content()
+                    pt = extract_point_from_profile_html(last_html)
                 if pt is not None:
                     break
             except Exception:
@@ -157,6 +171,11 @@ async def fetch_profile_worker(context, queue, url_to_point, failed_urls):
             url_to_point[url] = pt
         else:
             failed_urls.append(url)
+            if len(failed_samples) == 0 and last_html:
+                txt = BeautifulSoup(last_html, "html.parser").get_text(" ", strip=True)
+                idx = txt.find("審査")
+                snippet = txt[max(0, idx-20):idx+80] if idx != -1 else txt[:150]
+                failed_samples.append(f"{url} -> {snippet}")
         queue.task_done()
     await page.close()
 
@@ -168,7 +187,7 @@ async def fetch_with_playwright():
         page = await context.new_page()
         await page.route("**/*", block_heavy_resources)
 
-        # 全5場を直接チェック（トップページのリンク有無に依存しない）
+        # 全5場を直接チェック
         for track_id, track_name in TRACKS.items():
             print(f"[DEBUG] Checking {track_name} 1R...")
             r1 = await fetch_single_race(page, track_id, track_name, 1)
@@ -180,7 +199,6 @@ async def fetch_with_playwright():
             raw_races.append(r1)
             consecutive_misses = 0
 
-            # 2R〜12Rを取得（単発エラーでは打ち切らず、2連続未取得で終了）
             for race_num in range(2, 13):
                 r = await fetch_single_race(page, track_id, track_name, race_num)
                 if r:
@@ -208,19 +226,22 @@ async def fetch_with_playwright():
 
         url_to_point = {}
         failed_urls = []
+        failed_samples = []
         if profile_urls:
             queue = asyncio.Queue()
             for u in profile_urls:
                 queue.put_nowait(u)
 
             workers = [
-                asyncio.create_task(fetch_profile_worker(context, queue, url_to_point, failed_urls))
+                asyncio.create_task(fetch_profile_worker(context, queue, url_to_point, failed_urls, failed_samples))
                 for _ in range(3)
             ]
             await asyncio.gather(*workers)
             print(f"[DEBUG] Fetched points for {len(url_to_point)} / {len(profile_urls)} players")
             if failed_urls:
                 print(f"[DEBUG] Failed URLs ({len(failed_urls)}): {failed_urls[:5]}")
+            if failed_samples:
+                print(f"[DEBUG] Failed sample: {failed_samples[0]}")
 
         await browser.close()
 
