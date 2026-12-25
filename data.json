@@ -1,6 +1,6 @@
 {
   "date": "2026-12-25",
-  "updatedAt": "2026-12-25 10:07:27 JST",
+  "updatedAt": "2026-12-25 16:25:38 JST",
   "races": [
     {
       "id": "isesaki_1R",
@@ -418,7 +418,7 @@
           "name": "原田　富夫 パトリオット 伊勢崎 21期 57歳 1級 B-83",
           "lg": "伊勢崎",
           "rank": "B-83",
-          "point": 47.864
+          "point": 0.0
         },
         {
           "car": 3,
@@ -668,7 +668,7 @@
       "raceNumber": 11,
       "raceTitle": "準決勝戦",
       "timeBand": "day",
-      "startTime": "15:54",
+      "startTime": "15:59",
       "racers": [
         {
           "car": 1,
@@ -734,7 +734,7 @@
       "raceNumber": 12,
       "raceTitle": "準決勝戦",
       "timeBand": "day",
-      "startTime": "16:33",
+      "startTime": "16:38",
       "racers": [
         {
           "car": 1,
