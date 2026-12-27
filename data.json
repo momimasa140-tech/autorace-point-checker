@@ -1,6 +1,6 @@
 {
   "date": "2026-12-27",
-  "updatedAt": "2026-12-27 10:05:10 JST",
+  "updatedAt": "2026-12-27 16:13:23 JST",
   "races": [
     {
       "id": "iizuka_1R",
@@ -317,7 +317,7 @@
           "name": "西村　昭紀 アンヘル 飯塚 25期 52歳 1級 B-82",
           "lg": "飯塚",
           "rank": "B-82",
-          "point": 0.0
+          "point": 48.562
         },
         {
           "car": 3,
@@ -897,7 +897,7 @@
           "name": "福村　唯倫 グフカスタム３ 川口 25期 52歳 1級 A-104",
           "lg": "川口",
           "rank": "A-104",
-          "point": 0.0
+          "point": 71.107
         },
         {
           "car": 4,
@@ -942,7 +942,7 @@
       "raceNumber": 8,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "14:33",
+      "startTime": "14:35",
       "racers": [
         {
           "car": 1,
@@ -1008,7 +1008,7 @@
       "raceNumber": 9,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "15:15",
+      "startTime": "15:16",
       "racers": [
         {
           "car": 1,
@@ -1140,7 +1140,7 @@
       "raceNumber": 11,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "16:43",
+      "startTime": "16:47",
       "racers": [
         {
           "car": 1,
