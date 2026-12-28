@@ -1,6 +1,6 @@
 {
   "date": "2026-12-28",
-  "updatedAt": "2026-12-28 10:13:52 JST",
+  "updatedAt": "2026-12-28 16:44:48 JST",
   "races": [
     {
       "id": "iizuka_1R",
@@ -574,7 +574,7 @@
           "name": "牧野　貴博 ハイビートＲ 川口 24期 52歳 1級 A-121",
           "lg": "川口",
           "rank": "A-121",
-          "point": 0.0
+          "point": 69.262
         },
         {
           "car": 5,
@@ -845,7 +845,7 @@
           "name": "中野　憲人 ユキパナ 川口 24期 50歳 1級 A-72",
           "lg": "川口",
           "rank": "A-72",
-          "point": 0.0
+          "point": 74.878
         },
         {
           "car": 6,
@@ -883,7 +883,7 @@
           "name": "山田　　徹 ゴースト・２ 川口 24期 53歳 1級 A-171",
           "lg": "川口",
           "rank": "A-171",
-          "point": 0.0
+          "point": 65.676
         },
         {
           "car": 2,
@@ -1008,7 +1008,7 @@
       "raceNumber": 9,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "15:15",
+      "startTime": "15:16",
       "racers": [
         {
           "car": 1,
@@ -1074,7 +1074,7 @@
       "raceNumber": 10,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "15:58",
+      "startTime": "15:59",
       "racers": [
         {
           "car": 1,
@@ -1140,7 +1140,7 @@
       "raceNumber": 11,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "16:43",
+      "startTime": "16:44",
       "racers": [
         {
           "car": 1,
