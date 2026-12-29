@@ -1,6 +1,6 @@
 {
   "date": "2026-12-29",
-  "updatedAt": "2026-12-29 10:53:27 JST",
+  "updatedAt": "2026-12-29 16:36:45 JST",
   "races": [
     {
       "id": "iizuka_1R",
@@ -251,7 +251,7 @@
           "name": "西村　昭紀 アンヘル 飯塚 25期 52歳 1級 B-82",
           "lg": "飯塚",
           "rank": "B-82",
-          "point": 48.562
+          "point": 0.0
         },
         {
           "car": 2,
@@ -1008,7 +1008,7 @@
       "raceNumber": 9,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "15:15",
+      "startTime": "15:16",
       "racers": [
         {
           "car": 1,
@@ -1074,7 +1074,7 @@
       "raceNumber": 10,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "15:58",
+      "startTime": "15:59",
       "racers": [
         {
           "car": 1,
@@ -1140,7 +1140,7 @@
       "raceNumber": 11,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "16:43",
+      "startTime": "16:44",
       "racers": [
         {
           "car": 1,
