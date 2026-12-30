@@ -1,6 +1,6 @@
 {
   "date": "2026-12-30",
-  "updatedAt": "2026-12-30 10:04:45 JST",
+  "updatedAt": "2026-12-30 16:25:33 JST",
   "races": [
     {
       "id": "iizuka_1R",
@@ -1140,7 +1140,7 @@
       "raceNumber": 11,
       "raceTitle": "予選",
       "timeBand": "day",
-      "startTime": "16:43",
+      "startTime": "16:45",
       "racers": [
         {
           "car": 1,
